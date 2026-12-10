@@ -4,25 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Flyout England</title>
-<meta name="claude:search" content="A cheap flight finder for England that lists the lowest fares from every major English airport, grouped into regional sections including North of England, Midlands, London and the South West. People filter by dates, trip length, price, weekends and annual leave needed, compare against their home airport, and save deals. It looks like yellow-and-black airport wayfinding signage over clean white fare cards, similar to a fare tracker or error-fare deal board.">
+<meta name="claude:search" content="A cheap flight finder for England. People pick one or several departure airports grouped by region (North of England, Midlands, London, South West), choose one-way, return or day trip, set how many nights away and which weekdays to leave and come back, then press Search to see the cheapest fares grouped by airport. It looks like yellow-and-black airport signage over white boarding-pass style fare cards, similar to a fare tracker or error-fare deal board.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
 <style>
 /* VOICE: brisk, practical, a bargain hunter's tool — the fare is always the loudest thing.
    IDEA: UK airport wayfinding — yellow signs with black lettering mark every region and airport.
-   PICTURE: the live fare board itself; region signs and boarding-pass cards are the imagery.
-   COLOUR and TYPE: sign yellow #ffcd00 on black, white cards on concrete grey, red only for price drops; Archivo, condensed for signs.
-   LAYOUT: modest title, stats, sticky region signs and filters, then region → airport sections with scrolling card rows. */
+   PICTURE: the search form is the working centrepiece; results are boarding-pass cards under region signs.
+   COLOUR and TYPE: sign yellow #ffcd00 on black, white cards on concrete grey, red only for warnings; Archivo, condensed for signs.
+   LAYOUT: header, one search panel, progress, then region → airport result sections. */
 :root{color-scheme:light dark;--bg:light-dark(#e9e8e4,#111);--panel:light-dark(#fff,#1b1b1b);--ink:light-dark(#111,#f1f1f1);--mute:light-dark(#5a5a5a,#a6a6a6);--line:light-dark(#d6d4ce,#2d2d2d);--sign:#ffcd00;--signink:#111;--red:light-dark(#c8261b,#ff6b5d);--good:light-dark(#0a7038,#5ad391)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-stretch:78%;line-height:1.05;margin:0;text-wrap:balance}
+h1,h2,h3,h4{font-stretch:78%;line-height:1.05;margin:0;text-wrap:balance}
 a{color:inherit}button,input,select{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--sign);outline-offset:2px}
-.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}.wrap{max-width:1240px;margin:0 auto}
-.scroll{overflow-x:auto}html{scroll-padding-top:150px}
+.band{padding:clamp(18px,3vw,36px) max(4vw,16px)}.wrap{max-width:1240px;margin:0 auto}
 .num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.btn{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:600}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -36,143 +36,157 @@ a{color:inherit}button,input,select{font:inherit;color:inherit}
 .status{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:14px;color:#cfcfcf}
 .dot{width:9px;height:9px;border-radius:50%;background:#777}.dot.live{background:#3ddc84}.dot.sample{background:var(--sign)}.dot.busy{background:#7ab7ff;animation:pulse 1s infinite alternate}
 @keyframes pulse{to{opacity:.3}}
-.btn{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:600}
-.top .btn{background:var(--sign);color:var(--signink);border:0}
 </style>
 <header class="top"><div class="wrap">
   <a class="logo" href="#"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="8" fill="#ffcd00"/><path d="M8 25l24-9c2-.8 3.6.6 2.4 2L30 21l-6 9-3-1 2-6-6 2-3 3-2-1 1-3z" fill="#111"/></svg>Flyout England</a>
-  <div class="status"><span class="dot" id="dot"></span><span id="statusText">Loading fares…</span></div>
-  <button class="btn" id="refresh" type="button">Refresh</button>
+  <div class="status"><span class="dot" id="dot"></span><span id="statusText">Ready to search</span></div>
 </div></header>
 
 <style>
-.hero .wrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;align-items:end}
-.hero h1{font-size:clamp(32px,5vw,52px);font-weight:850}
-.hero p{color:var(--mute);max-width:60ch;margin:12px 0 0}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.stat{background:var(--panel);border-radius:10px;padding:14px;border:1px solid var(--line)}
-.stat b{display:block;font-size:clamp(22px,3vw,30px);font-stretch:80%;font-weight:850}
-.stat span{font-size:13px;color:var(--mute)}
-@media(max-width:760px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
-</style>
-<section class="band hero"><div class="wrap">
-  <div>
-    <h1>The cheapest flights out of England, airport by airport.</h1>
-    <p>Every low fare from 16 English airports in one board, sorted cheapest first. Pick your region, see what's leaving your doorstep, and check how many days of annual leave each trip really costs.</p>
-  </div>
-  <div class="stats">
-    <div class="stat"><b class="num" id="sLow">–</b><span id="sLowWhere">Lowest fare</span></div>
-    <div class="stat"><b class="num" id="sCount">–</b><span>Deals showing</span></div>
-    <div class="stat"><b class="num" id="sDrop">–</b><span id="sDropWhere">Biggest price drop</span></div>
-  </div>
-</div></section>
-
-<style>
-.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
-.tabs{display:flex;gap:6px;padding:10px max(4vw,16px) 0;max-width:calc(1240px + 2*max(4vw,16px));margin:0 auto}
-.tab{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:8px 8px 0 0;background:transparent;font-weight:700;font-stretch:85%;font-size:17px;cursor:pointer;color:var(--mute)}
-.tab[aria-selected=true]{background:var(--sign);color:var(--signink)}
-.chips{display:flex;gap:6px;overflow-x:auto;padding:10px max(4vw,16px);max-width:calc(1240px + 2*max(4vw,16px));margin:0 auto;border-top:4px solid var(--sign)}
-.chips>*{flex:none}
-.chip{min-height:38px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:14px;font-weight:600}
+.intro h1{font-size:clamp(30px,4.6vw,48px);font-weight:850}
+.intro p{color:var(--mute);margin:8px 0 0;max-width:62ch}
+.form{margin-top:20px;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.step{padding:18px;border-top:1px solid var(--line)}.step:first-child{border-top:0}
+.step>h2{font-size:20px;font-weight:800;margin-bottom:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.step>h2 small{font-size:14px;font-weight:500;color:var(--mute);font-stretch:100%}
+.regions{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.rg{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.rg header{display:flex;align-items:center;gap:8px;background:var(--sign);color:var(--signink);padding:8px 10px}
+.rg header b{font-stretch:80%;font-size:17px}
+.rg header button{margin-left:auto;min-height:34px;border:1.5px solid #111;background:transparent;border-radius:6px;padding:0 10px;font-size:13px;font-weight:700;cursor:pointer;color:#111}
+.rg .list{display:flex;flex-wrap:wrap;gap:6px;padding:10px}
+.chip{min-height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-size:14px;font-weight:600}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.chip small{font-weight:400;opacity:.7}
-</style>
-<nav class="bar" aria-label="Regions">
-  <div class="tabs scroll" role="tablist" id="tabs"></div>
-  <div class="chips" id="chips"></div>
-</nav>
-
-<style>
-.filters{background:var(--panel);border:1px solid var(--line);border-radius:12px}
-.filters summary{min-height:52px;display:flex;align-items:center;gap:10px;padding:0 16px;cursor:pointer;font-weight:700;list-style:none}
-.filters summary::-webkit-details-marker{display:none}
-.filters summary::after{content:"+";margin-left:auto;font-size:22px}.filters[open] summary::after{content:"–"}
-.fsum{font-weight:400;color:var(--mute);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px 18px;padding:4px 16px 18px}
-.f label,.f .lbl{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bottom:4px}
-.f input:not([type=checkbox]):not([type=range]),.f select{width:100%;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px}
-.f input[type=range]{width:100%;accent-color:var(--ink);min-height:44px}
-.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.seg button{flex:1;min-height:42px;border:0;background:var(--bg);cursor:pointer;font-weight:600}
+.chip small{font-weight:400;opacity:.75}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;max-width:520px}
+.seg button{flex:1;min-height:48px;border:0;background:var(--bg);cursor:pointer;font-weight:700}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.tog{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;cursor:pointer}
-.tog input{width:20px;height:20px;accent-color:var(--ink)}
-.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
-.tools .f{flex:1 1 200px}
-.note{font-size:13px;color:var(--mute);margin:10px 0 0}
-.note.warn{background:var(--sign);color:var(--signink);padding:10px 14px;border-radius:8px;font-size:14px}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px 18px}
+.f label,.f .lbl{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bottom:4px}
+.f input,.f select{width:100%;min-height:46px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px}
+.stepper{display:flex;align-items:center;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.stepper button{width:46px;min-height:46px;border:0;background:transparent;font-size:22px;cursor:pointer}
+.stepper output{flex:1;text-align:center;font-weight:800;font-size:18px}
+.days{display:flex;gap:6px;flex-wrap:wrap}
+.days .chip{min-width:52px}
+.presets{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.presets button{min-height:36px;font-size:13px;padding:0 10px;border-radius:6px;border:1px dashed var(--line);background:transparent;cursor:pointer;font-weight:600}
+.go{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#111;color:#fff;padding:16px 18px}
+.go button{min-height:54px;padding:0 28px;border:0;border-radius:10px;background:var(--sign);color:#111;font-weight:900;font-size:19px;font-stretch:85%;cursor:pointer}
+.go button:disabled{opacity:.5;cursor:wait}
+.go p{margin:0;font-size:14px;color:#cfcfcf;flex:1 1 220px}
+.formerr{color:var(--red);font-weight:700;margin:0}
+.prog{height:6px;background:#333;border-radius:3px;overflow:hidden;flex:1 1 100%;display:none}
+.prog i{display:block;height:100%;width:0;background:var(--sign);transition:width .2s}
 </style>
-<section class="band" style="padding-bottom:0"><div class="wrap">
-  <details class="filters" id="fbox">
-    <summary>Filters <span class="fsum" id="fsum"></span></summary>
-    <div class="fgrid">
-      <div class="f"><span class="lbl">Trip</span><div class="seg" id="tripSeg"><button type="button" data-v="oneway">One-way</button><button type="button" data-v="return">Return</button></div></div>
-      <div class="f"><span class="lbl">Leaving between</span><div class="row2"><input type="date" id="dFrom" aria-label="From date"><input type="date" id="dTo" aria-label="To date"></div></div>
-      <div class="f" id="nightsBox"><span class="lbl">Nights away</span><div class="row2"><input type="number" id="nMin" min="1" max="21" aria-label="Minimum nights"><input type="number" id="nMax" min="1" max="28" aria-label="Maximum nights"></div></div>
-      <div class="f"><label for="maxP">Max price: <span class="num" id="maxPv"></span></label><input type="range" id="maxP" min="10" max="300" step="5"></div>
-      <div class="f"><label for="country">Country</label><select id="country"><option value="">Anywhere</option></select></div>
-      <div class="f"><label for="home">Your home airport</label><select id="home"><option value="">None</option></select></div>
-      <div class="f"><label for="work">Your working week</label><select id="work"><option value="12345">Monday to Friday</option><option value="01234">Sunday to Thursday</option><option value="123456">Monday to Saturday</option></select></div>
-      <div class="f"><span class="lbl">Options</span>
-        <label class="tog"><input type="checkbox" id="wknd"> Weekend getaways only</label>
-        <label class="tog"><input type="checkbox" id="eve"> Evening flights out don't need leave</label>
+<section class="band intro"><div class="wrap">
+  <h1>Cheap flights from England, your way.</h1>
+  <p>Pick one or several airports, choose how many nights and which days you can travel, then search. Every route is checked day by day, so you get the cheapest dates that actually fit.</p>
+
+  <form class="form" id="form" novalidate>
+    <div class="step">
+      <h2>1. Flying from <small id="oCount"></small></h2>
+      <div class="regions" id="regions"></div>
+    </div>
+    <div class="step">
+      <h2>2. Trip type</h2>
+      <div class="seg" id="tripSeg"><button type="button" data-v="oneway">One-way</button><button type="button" data-v="return">Return</button><button type="button" data-v="day">Day trip</button></div>
+    </div>
+    <div class="step">
+      <h2>3. When</h2>
+      <div class="fields">
+        <div class="f"><label for="dFrom">Leave from</label><input type="date" id="dFrom" required></div>
+        <div class="f"><label for="dTo">Leave by</label><input type="date" id="dTo" required></div>
+        <div class="f nightsF"><span class="lbl">Fewest nights</span><div class="stepper"><button type="button" data-n="nMin" data-d="-1" aria-label="Fewer">−</button><output id="nMinO"></output><button type="button" data-n="nMin" data-d="1" aria-label="More">+</button></div></div>
+        <div class="f nightsF"><span class="lbl">Most nights</span><div class="stepper"><button type="button" data-n="nMax" data-d="-1" aria-label="Fewer">−</button><output id="nMaxO"></output><button type="button" data-n="nMax" data-d="1" aria-label="More">+</button></div></div>
+      </div>
+      <div class="fields" style="margin-top:16px">
+        <div class="f"><span class="lbl">Leave on</span><div class="days" id="outDays"></div></div>
+        <div class="f backF"><span class="lbl">Come back on</span><div class="days" id="backDays"></div></div>
+      </div>
+      <div class="presets" id="presets">
+        <button type="button" data-p="any">Any day</button>
+        <button type="button" data-p="wknd">Weekend: Fri/Sat → Sun/Mon</button>
+        <button type="button" data-p="long">Long weekend: Thu/Fri → Mon/Tue</button>
+        <button type="button" data-p="midweek">Midweek: Mon–Thu</button>
       </div>
     </div>
-  </details>
-  <div class="tools">
-    <div class="f"><input type="search" id="q" placeholder="Search a city, country or airport code" aria-label="Search destinations"></div>
-    <div class="f" style="flex:0 1 230px"><select id="sort" aria-label="Sort">
-      <option value="price">Price: low to high</option><option value="priceDesc">Price: high to low</option><option value="soon">Soonest departure</option><option value="drop">Biggest price drop</option><option value="leave">Fewest leave days</option><option value="saving">Biggest saving vs home</option>
-    </select></div>
-    <div class="seg" id="viewSeg" style="flex:0 0 auto"><button type="button" data-v="sections">Sections</button><button type="button" data-v="list">All deals</button></div>
-  </div>
-  <p class="note warn" id="sampleNote" hidden>Sample fares — live prices load once the site is deployed with its fares function. Prices and dates below are illustrative only.</p>
+    <div class="step">
+      <h2>4. Budget and destination</h2>
+      <div class="fields">
+        <div class="f"><label for="maxP">Max price per person (£)</label><input type="number" id="maxP" min="10" max="2000" step="5" inputmode="numeric" placeholder="No limit"></div>
+        <div class="f"><label for="q">Destination (optional)</label><input type="text" id="q" placeholder="e.g. Spain, Krakow, BCN" autocomplete="off"></div>
+      </div>
+    </div>
+    <div class="go">
+      <button type="submit" id="goBtn">Search flights</button>
+      <p id="goText">Choose at least one airport to start.</p>
+      <div class="prog" id="prog"><i></i></div>
+    </div>
+  </form>
+  <p class="formerr" id="err" role="alert"></p>
 </div></section>
 
 <style>
-.region{margin-top:30px}
-.rsign{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--sign);color:var(--signink);padding:14px 18px;border-radius:10px 10px 0 0}
-.rsign h2{font-size:clamp(26px,3.4vw,38px);font-weight:900}
+.res{display:none}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.toolbar h2{font-size:clamp(24px,3vw,32px);font-weight:850;margin-right:auto}
+.toolbar select{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--panel);padding:0 10px;font-size:16px}
+.vseg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.vseg button{min-height:44px;padding:0 14px;border:0;background:var(--panel);cursor:pointer;font-weight:700}
+.vseg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.note{font-size:14px;color:var(--mute);margin:10px 0 0}
+.note.warn{background:var(--sign);color:var(--signink);padding:10px 14px;border-radius:8px}
+.region{margin-top:28px}
+.rsign{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;background:var(--sign);color:var(--signink);padding:12px 16px;border-radius:10px 10px 0 0}
+.rsign h2{font-size:clamp(24px,3.2vw,34px);font-weight:900}
 .rsign span{font-size:14px;font-weight:600}
-.rbody{background:#111;color:#fff;border-radius:0 0 10px 10px;padding:14px 18px 18px}
+.rbody{background:#111;color:#fff;border-radius:0 0 10px 10px;padding:14px 16px 16px}
 .rbody h3{font-size:18px;font-weight:700;margin-bottom:10px;color:var(--sign)}
-.airport{margin-top:22px}
+.airport{margin-top:20px}
 .ahead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
-.code{font-weight:900;font-stretch:75%;background:#111;color:var(--sign);padding:2px 8px;border-radius:6px;font-size:20px;letter-spacing:.02em}
+.code{font-weight:900;font-stretch:75%;background:#111;color:var(--sign);padding:2px 8px;border-radius:6px;font-size:20px}
 .ahead h3{font-size:24px;font-weight:800}
 .ahead .meta{color:var(--mute);font-size:14px}
 .ahead a{margin-left:auto;font-size:14px;font-weight:600}
 .rowx{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px}
-.rowx>.card{flex:0 0 min(280px,82vw);scroll-snap-align:start}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.rowx>.card{flex:0 0 min(290px,84vw);scroll-snap-align:start}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
 .more{margin-top:8px}
-.empty{background:var(--panel);border:1px dashed var(--line);border-radius:10px;padding:18px;color:var(--mute)}
-.err{color:var(--red);font-size:14px}
+.empty{background:var(--panel);border:1px dashed var(--line);border-radius:10px;padding:16px;color:var(--mute)}
 </style>
 <style>
 .card{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;overflow:hidden}
 .ct{display:flex;gap:10px;padding:14px 14px 10px;align-items:flex-start}
 .ct .cc{flex:none;font-size:12px;font-weight:800;border:1.5px solid var(--ink);border-radius:4px;padding:1px 4px;margin-top:4px;text-transform:uppercase}
-.ct h4{margin:0;font-size:19px;font-stretch:85%;font-weight:800;line-height:1.1}
+.ct h4{font-size:19px;font-weight:800}
 .ct p{margin:2px 0 0;font-size:13px;color:var(--mute)}
 .price{margin-left:auto;text-align:right;font-weight:900;font-stretch:80%;font-size:30px;line-height:1}
 .price small{display:block;font-size:12px;font-weight:500;color:var(--mute);font-stretch:100%}
 .legs{border-top:2px dashed var(--line);margin:0 14px;padding:8px 0;font-size:14px}
-.legs div{display:flex;gap:8px}.legs b{font-weight:700;min-width:7.5em}
+.legs div{display:grid;grid-template-columns:auto 1fr auto;gap:8px}.legs b{font-weight:700}
+.legs em{font-style:normal;color:var(--mute)}
 .badges{display:flex;gap:6px;flex-wrap:wrap;padding:0 14px 10px}
 .bdg{font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--bg);white-space:nowrap}
-.bdg.drop{background:var(--red);color:#fff}.bdg.steal{background:var(--sign);color:#111}.bdg.save{color:var(--good)}
-.acts{display:flex;gap:6px;margin-top:auto;padding:10px 14px 14px;flex-wrap:wrap}
-.acts a{flex:1 1 auto;text-align:center;min-height:40px;display:grid;place-items:center;border-radius:8px;font-size:13px;font-weight:700;text-decoration:none;border:1px solid var(--line);padding:0 8px}
+.bdg.steal{background:var(--sign);color:#111}.bdg.save{color:var(--good)}
+.alts{margin:0 14px 10px;font-size:13px;color:var(--mute)}
+.alts b{color:var(--ink)}
+.acts{display:flex;gap:6px;margin-top:auto;padding:10px 14px 14px}
+.acts a{flex:1 1 auto;text-align:center;min-height:40px;display:grid;place-items:center;border-radius:8px;font-size:13px;font-weight:700;text-decoration:none;border:1px solid var(--line);padding:0 6px}
 .acts a.book{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .star{flex:none;width:44px;min-height:40px;border-radius:8px;border:1px solid var(--line);background:transparent;cursor:pointer;font-size:18px}
 .star[aria-pressed=true]{background:var(--sign);color:#111;border-color:var(--sign)}
-.skel{height:250px;background:linear-gradient(90deg,var(--panel),var(--line),var(--panel));background-size:200% 100%;animation:sh 1.2s infinite linear;border-radius:12px}
-@keyframes sh{to{background-position:-200% 0}}
 </style>
-<main class="band"><div class="wrap" id="out"></div></main>
+<main class="band res" id="res"><div class="wrap">
+  <div class="toolbar">
+    <h2 id="resTitle">Results</h2>
+    <select id="sort" aria-label="Sort"><option value="price">Price: low to high</option><option value="soon">Soonest departure</option><option value="leave">Fewest leave days</option><option value="nights">Most nights for the money</option></select>
+    <div class="vseg" id="viewSeg"><button type="button" data-v="sections">By airport</button><button type="button" data-v="list">All deals</button><button type="button" data-v="saved">Saved</button></div>
+  </div>
+  <p class="note warn" id="sampleNote" hidden>Sample fares: live prices only load on the deployed site. Prices and dates shown here are illustrative only.</p>
+  <p class="note" id="resNote"></p>
+  <div id="out"></div>
+</div></main>
 
 <style>
 footer{background:#111;color:#cfcfcf;font-size:14px}
@@ -181,192 +195,198 @@ footer h3{color:var(--sign);font-size:18px;margin-bottom:6px}
 footer p{margin:0 0 8px}
 </style>
 <footer class="band"><div class="wrap">
-  <div><h3>Where fares come from</h3><p>Live fares come from Ryanair's public fare finder, refreshed every 30 minutes. Each card links to Google Flights and Skyscanner so you can compare easyJet, Jet2, Wizz Air, TUI and others before booking.</p></div>
-  <div><h3>Annual leave maths</h3><p>Leave days count every working day between departure and return, minus England and Wales bank holidays. Prices are per person, cabin bag only, and can change at any moment.</p></div>
-  <div><h3>Your settings</h3><p>Filters and saved deals stay in this browser only. Nothing is sent anywhere.</p><p id="synced"></p></div>
+  <div><h3>Where fares come from</h3><p>Ryanair's public fare calendars, checked day by day for every route from the airports you pick and refreshed hourly. Use the Google and Skyscanner buttons to compare easyJet, Jet2, Wizz Air and TUI before you book.</p></div>
+  <div><h3>Day trips and leave</h3><p>Day trips only show when you'd get at least 4 hours on the ground. Leave days count Monday to Friday between flights, minus England and Wales bank holidays, and an evening flight out (from 6pm) doesn't count.</p></div>
+  <div><h3>Your settings</h3><p>Your last search and saved deals stay in this browser only. Prices are per person, cabin bag only, and can change at any time.</p></div>
 </div></footer>
 
 <script>
 {
 const AIRPORTS={MAN:["Manchester","north"],LBA:["Leeds Bradford","north"],LPL:["Liverpool","north"],NCL:["Newcastle","north"],MME:["Teesside","north"],HUY:["Humberside","north"],BHX:["Birmingham","midlands"],EMA:["East Midlands","midlands"],STN:["London Stansted","london"],LTN:["London Luton","london"],LGW:["London Gatwick","london"],SEN:["London Southend","london"],BRS:["Bristol","southwest"],EXT:["Exeter","southwest"],NQY:["Newquay","southwest"],BOH:["Bournemouth","southwest"]};
-const REGIONS=[["all","All England"],["north","North of England"],["midlands","Midlands"],["london","London & South East"],["southwest","South West"],["saved","Saved"]];
+const REGIONS=[["north","North of England"],["midlands","Midlands"],["london","London & South East"],["southwest","South West"]];
 const RNAME=Object.fromEntries(REGIONS);
+const DAYN=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],DORDER=[1,2,3,4,5,6,0];
 const BANK=new Set(["2026-12-25","2026-12-28","2027-01-01","2027-03-26","2027-03-29","2027-05-03","2027-05-31","2027-08-30","2027-12-27","2027-12-28","2028-01-03","2028-04-14","2028-04-17","2028-05-01","2028-05-29","2028-08-28","2028-12-25","2028-12-26"]);
-const DESTS=[["BCN","Barcelona","Spain","es"],["AGP","Malaga","Spain","es"],["ALC","Alicante","Spain","es"],["PMI","Palma","Spain","es"],["TFS","Tenerife South","Spain","es"],["ACE","Lanzarote","Spain","es"],["VLC","Valencia","Spain","es"],["SVQ","Seville","Spain","es"],["FAO","Faro","Portugal","pt"],["LIS","Lisbon","Portugal","pt"],["OPO","Porto","Portugal","pt"],["DUB","Dublin","Ireland","ie"],["KRK","Krakow","Poland","pl"],["GDN","Gdansk","Poland","pl"],["WRO","Wroclaw","Poland","pl"],["BUD","Budapest","Hungary","hu"],["PRG","Prague","Czechia","cz"],["VIE","Vienna","Austria","at"],["BGY","Milan Bergamo","Italy","it"],["CIA","Rome Ciampino","Italy","it"],["NAP","Naples","Italy","it"],["BLQ","Bologna","Italy","it"],["PSA","Pisa","Italy","it"],["TSF","Venice Treviso","Italy","it"],["BVA","Paris Beauvais","France","fr"],["NCE","Nice","France","fr"],["BOD","Bordeaux","France","fr"],["CRL","Brussels Charleroi","Belgium","be"],["EIN","Eindhoven","Netherlands","nl"],["BER","Berlin","Germany","de"],["ATH","Athens","Greece","gr"],["CFU","Corfu","Greece","gr"],["MLA","Malta","Malta","mt"],["RAK","Marrakesh","Morocco","ma"],["RIX","Riga","Latvia","lv"],["VNO","Vilnius","Lithuania","lt"],["SOF","Sofia","Bulgaria","bg"],["OTP","Bucharest","Romania","ro"]];
+const DESTS=[["BCN","Barcelona","Spain","es"],["AGP","Malaga","Spain","es"],["ALC","Alicante","Spain","es"],["PMI","Palma","Spain","es"],["TFS","Tenerife South","Spain","es"],["VLC","Valencia","Spain","es"],["FAO","Faro","Portugal","pt"],["LIS","Lisbon","Portugal","pt"],["OPO","Porto","Portugal","pt"],["DUB","Dublin","Ireland","ie"],["BFS","Belfast","United Kingdom","gb"],["KRK","Krakow","Poland","pl"],["GDN","Gdansk","Poland","pl"],["BUD","Budapest","Hungary","hu"],["PRG","Prague","Czechia","cz"],["BGY","Milan Bergamo","Italy","it"],["CIA","Rome Ciampino","Italy","it"],["NAP","Naples","Italy","it"],["PSA","Pisa","Italy","it"],["BVA","Paris Beauvais","France","fr"],["CRL","Brussels Charleroi","Belgium","be"],["EIN","Eindhoven","Netherlands","nl"],["ATH","Athens","Greece","gr"],["MLA","Malta","Malta","mt"],["RAK","Marrakesh","Morocco","ma"],["RIX","Riga","Latvia","lv"],["BTS","Bratislava","Slovakia","sk"]];
+const ROUTE_CAP=40;
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad=n=>String(n).padStart(2,"0");
 const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const addD=(s,n)=>{const d=new Date(s+"T12:00:00");d.setDate(d.getDate()+n);return ymd(d)};
-const gbp=v=>v==null?"–":"£"+(Math.round(v*100)/100).toFixed(v%1?2:0);
-const day=s=>new Date(s.slice(0,10)+"T12:00:00");
-const fmtDate=s=>day(s).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"});
+const wd=s=>new Date(s.slice(0,10)+"T12:00:00").getDay();
+const daysBetween=(a,b)=>Math.round((new Date(b+"T12:00:00")-new Date(a+"T12:00:00"))/864e5);
+const mins=s=>+s.slice(11,13)*60+ +s.slice(14,16);
+const gbp=v=>v==null?"–":"£"+(v%1?v.toFixed(2):v);
+const fmtDate=s=>new Date(s.slice(0,10)+"T12:00:00").toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"});
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
 const today=ymd(new Date());
-const P=Object.assign({region:"all",picked:{},trip:"oneway",from:addD(today,1),to:addD(today,60),nMin:2,nMax:5,maxP:300,country:"",home:"",work:"12345",wknd:false,eve:true,sort:"price",view:"sections"},store.get("fe:prefs",{}));
-if(P.from<today){P.from=addD(today,1);P.to=addD(today,60)}
-let saved=store.get("fe:saved",{});
-let DATA={},ERR={},mode="",fetchedAt=0,expanded=new Set(),listLimit=60;
-const savePrefs=()=>store.set("fe:prefs",P);
+const F=Object.assign({origins:["MAN","LBA"],trip:"return",from:addD(today,7),to:addD(today,60),nMin:2,nMax:4,outDays:[0,1,2,3,4,5,6],backDays:[0,1,2,3,4,5,6],maxP:"",q:""},store.get("fe:search",{}));
+if(F.from<today){F.from=addD(today,7);F.to=addD(today,60)}
+let saved=store.get("fe:saved2",{}),RESULTS=[],mode="",view="sections",sort="price",expanded=new Set(),listLimit=60,searching=false,lastSearch=null;
 
-// ---------- sample data (used only when the live function is unreachable) ----------
+// ---------- form rendering ----------
+function drawForm(){
+  $("#regions").innerHTML=REGIONS.map(([r,n])=>{const cs=Object.keys(AIRPORTS).filter(c=>AIRPORTS[c][1]===r),all=cs.every(c=>F.origins.includes(c));
+    return`<div class="rg"><header><b>${esc(n)}</b><button type="button" data-all="${r}">${all?"Clear":"Select all"}</button></header><div class="list">${cs.map(c=>`<button type="button" class="chip" data-o="${c}" aria-pressed="${F.origins.includes(c)}">${c} <small>${esc(AIRPORTS[c][0])}</small></button>`).join("")}</div></div>`}).join("");
+  $("#oCount").textContent=F.origins.length?`${F.origins.length} selected`:"none selected";
+  document.querySelectorAll("#tripSeg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===F.trip));
+  const ret=F.trip!=="oneway";
+  document.querySelectorAll(".nightsF").forEach(e=>e.style.display=F.trip==="return"?"":"none");
+  document.querySelectorAll(".backF").forEach(e=>e.style.display=F.trip==="return"?"":"none");
+  $("#nMinO").textContent=F.nMin;$("#nMaxO").textContent=F.nMax;
+  const dayChips=(arr,k)=>DORDER.map(d=>`<button type="button" class="chip" data-day="${k}" data-d="${d}" aria-pressed="${arr.includes(d)}">${DAYN[d]}</button>`).join("");
+  $("#outDays").innerHTML=dayChips(F.outDays,"out");$("#backDays").innerHTML=dayChips(F.backDays,"back");
+  $("#presets").style.display=ret||F.trip==="oneway"?"":"none";
+  const nights=F.trip==="day"?"same-day return":F.trip==="return"?(F.nMin===F.nMax?`${F.nMin} night${F.nMin===1?"":"s"}`:`${F.nMin}–${F.nMax} nights`):"one-way";
+  $("#goText").textContent=F.origins.length?`${F.origins.length} airport${F.origins.length>1?"s":""} · ${nights} · leaving ${fmtDate(F.from)} – ${fmtDate(F.to)}`:"Choose at least one airport to start.";
+  $("#goBtn").disabled=searching;
+}
+$("#dFrom").value=F.from;$("#dTo").value=F.to;$("#dFrom").min=today;$("#dTo").min=today;$("#maxP").value=F.maxP;$("#q").value=F.q;
+
+$("#regions").addEventListener("click",e=>{
+  const o=e.target.closest("[data-o]"),a=e.target.closest("[data-all]");
+  if(o){const c=o.dataset.o;F.origins=F.origins.includes(c)?F.origins.filter(x=>x!==c):[...F.origins,c]}
+  if(a){const cs=Object.keys(AIRPORTS).filter(c=>AIRPORTS[c][1]===a.dataset.all);F.origins=cs.every(c=>F.origins.includes(c))?F.origins.filter(c=>!cs.includes(c)):[...new Set([...F.origins,...cs])]}
+  drawForm()});
+$("#tripSeg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;F.trip=b.dataset.v;drawForm()});
+document.querySelectorAll(".stepper button").forEach(b=>b.addEventListener("click",()=>{const k=b.dataset.n;F[k]=Math.max(0,Math.min(21,F[k]+ +b.dataset.d));
+  if(k==="nMin"&&F.nMax<F.nMin)F.nMax=F.nMin;if(k==="nMax"&&F.nMin>F.nMax)F.nMin=F.nMax;drawForm()}));
+$("#form").addEventListener("click",e=>{const b=e.target.closest("[data-day]");if(!b)return;const k=b.dataset.day==="out"?"outDays":"backDays",d=+b.dataset.d;
+  F[k]=F[k].includes(d)?F[k].filter(x=>x!==d):[...F[k],d];drawForm()});
+$("#presets").addEventListener("click",e=>{const p=e.target.closest("[data-p]")?.dataset.p;if(!p)return;
+  const P={any:[[0,1,2,3,4,5,6],[0,1,2,3,4,5,6]],wknd:[[5,6],[0,1]],long:[[4,5],[1,2]],midweek:[[1,2,3,4],[1,2,3,4]]}[p];
+  F.outDays=P[0];F.backDays=P[1];if(p==="wknd"&&F.trip==="return"){F.nMin=1;F.nMax=3}if(p==="long"&&F.trip==="return"){F.nMin=3;F.nMax=5}drawForm()});
+$("#dFrom").addEventListener("change",e=>{F.from=e.target.value||F.from;if(F.to<F.from){F.to=addD(F.from,30);$("#dTo").value=F.to}drawForm()});
+$("#dTo").addEventListener("change",e=>{F.to=e.target.value||F.to;drawForm()});
+$("#maxP").addEventListener("input",e=>F.maxP=e.target.value);
+$("#q").addEventListener("input",e=>F.q=e.target.value);
+
+// ---------- sample data (preview only) ----------
 function rng(seed){let h=1779033703^seed.length;for(const c of seed){h=Math.imul(h^c.charCodeAt(0),3432918353);h=h<<13|h>>>19}return()=>{h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);return((h^=h>>>16)>>>0)/4294967296}}
-function sample(origin){
-  const r=rng(origin+P.trip+P.from+P.nMin+P.nMax),span=Math.max(1,(day(P.to)-day(P.from))/864e5),big=["MAN","STN","LTN","LGW","BHX","BRS"].includes(origin);
-  return DESTS.filter(()=>r()<(big?.8:.35)).map(([iata,city,country,cc])=>{
-    const od=addD(P.from,Math.floor(r()*span)),t=`${pad(6+Math.floor(r()*15))}:${r()<.5?"05":"40"}`;
-    let price=Math.round((9.99+Math.pow(r(),2.2)*90))+.99;
-    const out={dep:`${od}T${t}:00`,flight:"FR"+(1000+Math.floor(r()*8999))};
-    let back=null;
-    if(P.trip==="return"){const n=P.nMin+Math.floor(r()*(P.nMax-P.nMin+1));back={dep:`${addD(od,n)}T${pad(9+Math.floor(r()*12))}:15:00`,flight:"FR"+(1000+Math.floor(r()*8999))};price=Math.round(price*1.8+r()*30)+.98}
-    const prev=r()<.18?price+Math.round(5+r()*40):null;
-    return{origin,dest:iata,city,country,cc,out,back,price,prev,sample:true}});
-}
+function sampleFares(o){const r=rng(o),big=["MAN","STN","LTN","LGW","BHX","BRS"].includes(o);
+  return DESTS.filter(()=>r()<(big?.85:.4)).map(([dest,city,country,cc])=>({origin:o,dest,city,country,cc,price:Math.round(9+Math.pow(r(),2)*60)+.99}))}
+function sampleRoute(o,d,from,to){const mk=(a,b)=>{const out=[];for(let x=from;x<=to;x=addD(x,1)){const r=rng(a+b+x);if(r()<.3)continue;const h=6+Math.floor(r()*14),dur=1+Math.floor(r()*3);
+    out.push({day:x,dep:`${x}T${pad(h)}:${r()<.5?"05":"40"}:00`,arr:`${x}T${pad(Math.min(23,h+dur))}:20:00`,price:Math.round(9+Math.pow(r(),2.3)*70)+.99})}return out};
+  return{out:mk(o,d),back:mk(d,o)}}
 
-// ---------- fetching ----------
-async function load(){
-  setStatus("busy","Fetching fares…");DATA={};ERR={};render();
-  const codes=Object.keys(AIRPORTS),q=[...codes];let live=0;
-  const worker=async()=>{while(q.length){const c=q.shift();
-    const u=`/api/fares?origin=${c}&type=${P.trip}&from=${P.from}&to=${P.to}&durFrom=${P.nMin}&durTo=${P.nMax}`;
-    try{const r=await fetch(u,{headers:{accept:"application/json"}});const ct=r.headers.get("content-type")||"";
-      if(!ct.includes("json"))throw new Error("no api");const j=await r.json();
-      if(!r.ok){ERR[c]=j.error||"Unavailable";DATA[c]=[];live++}else{DATA[c]=j.fares||[];live++}
-    }catch(e){DATA[c]=null}
-    render()}};
-  await Promise.all([1,2,3,4].map(worker));
-  if(!live){mode="sample";codes.forEach(c=>DATA[c]=sample(c));ERR={}}else{mode="live";codes.forEach(c=>{if(DATA[c]==null){DATA[c]=[];ERR[c]="Unavailable"}})}
-  fetchedAt=Date.now();
-  setStatus(mode,mode==="live"?"Live fares · updated "+new Date(fetchedAt).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}):"Sample fares (preview)");
-  $("#sampleNote").hidden=mode!=="sample";
-  $("#synced").textContent="Last synced "+new Date(fetchedAt).toLocaleString("en-GB");
-  fillCountries();render();
+// ---------- API ----------
+async function getJSON(u){const r=await fetch(u,{headers:{accept:"application/json"}});if(!(r.headers.get("content-type")||"").includes("json"))throw new Error("no api");return r.json()}
+async function getFares(o,from,to){if(mode==="sample")return sampleFares(o);
+  try{const j=await getJSON(`/api/fares?origin=${o}&type=oneway&from=${from}&to=${to}`);mode="live";return(j.fares||[]).map(f=>({origin:o,dest:f.dest,city:f.city,country:f.country,cc:f.cc,price:f.price,out:f.out}))}
+  catch(e){if(mode!=="live"){mode="sample";return sampleFares(o)}return[]}}
+async function getRoute(o,d,from,to){if(mode==="sample")return sampleRoute(o,d,from,to);
+  try{return await getJSON(`/api/route?o=${o}&d=${d}&from=${from}&to=${to}`)}catch(e){return{out:[],back:[]}}}
+async function pool(items,n,fn){const q=[...items];await Promise.all(Array.from({length:n},async()=>{while(q.length)await fn(q.shift())}))}
+
+// ---------- search ----------
+function leaveDays(outDep,backDep){let n=0;const a=outDep.slice(0,10),b=backDep.slice(0,10);
+  for(let d=a;d<=b;d=addD(d,1)){if(d===a&&mins(outDep)>=1080)continue;const w=wd(d);if(w>0&&w<6&&!BANK.has(d))n++}return n}
+function combos(S,info,cal){
+  const outs=(cal.out||[]).filter(f=>f.day>=S.from&&f.day<=S.to&&S.outDays.includes(wd(f.day)));
+  let list=[];
+  if(S.trip==="oneway")list=outs.map(f=>({out:f,back:null,nights:null,price:f.price}));
+  else{const bm=new Map((cal.back||[]).map(f=>[f.day,f]));
+    for(const f of outs)for(let n=S.nMin;n<=S.nMax;n++){const bd=addD(f.day,n),b=bm.get(bd);if(!b)continue;
+      if(S.trip==="return"&&!S.backDays.includes(wd(bd)))continue;
+      if(n===0&&(f.arr.slice(0,10)!==f.day||mins(b.dep)-mins(f.arr)<240))continue;
+      list.push({out:f,back:b,nights:n,price:Math.round((f.price+b.price)*100)/100})}}
+  if(S.maxP)list=list.filter(c=>c.price<=S.maxP);
+  if(!list.length)return null;
+  list.sort((a,b)=>a.price-b.price||a.out.day.localeCompare(b.out.day));
+  const seen=new Set(),top=list.filter(c=>{const k=c.out.day+(c.back?c.back.day:"");return!seen.has(k)&&seen.add(k)}).slice(0,4);
+  const best=top[0];
+  return{...info,out:best.out,back:best.back,nights:best.nights,price:best.price,alts:top.slice(1),leave:best.back?leaveDays(best.out.dep,best.back.dep):null}}
+
+async function search(){
+  $("#err").textContent="";
+  F.from=$("#dFrom").value;F.to=$("#dTo").value;F.maxP=$("#maxP").value;F.q=$("#q").value.trim();
+  if(!F.origins.length)return $("#err").textContent="Pick at least one airport to fly from.";
+  if(!F.from||!F.to)return $("#err").textContent="Choose both dates.";
+  if(F.from<today)F.from=today;
+  if(F.to<F.from)return $("#err").textContent="'Leave by' must be on or after 'Leave from'.";
+  if(daysBetween(F.from,F.to)>120){F.to=addD(F.from,120);$("#dTo").value=F.to;$("#err").textContent="Search window trimmed to 120 days."}
+  if(!F.outDays.length)return $("#err").textContent="Pick at least one day to leave on.";
+  if(F.trip==="return"&&!F.backDays.length)return $("#err").textContent="Pick at least one day to come back on.";
+  store.set("fe:search",F);
+  const S={...F,maxP:+F.maxP||0,nMin:F.trip==="day"?0:F.nMin,nMax:F.trip==="day"?0:F.nMax,backDays:F.trip==="day"?[0,1,2,3,4,5,6]:F.backDays};
+  lastSearch=S;searching=true;drawForm();RESULTS=[];expanded.clear();listLimit=60;if(mode!=="live")mode="";
+  $("#res").style.display="block";setStatus("busy","Finding routes…");progress(0);
+  const q=S.q.toLowerCase(),match=f=>!q||`${f.city} ${f.country} ${f.dest}`.toLowerCase().includes(q);
+  const disc={};await pool(S.origins,4,async o=>{disc[o]=(await getFares(o,S.from,S.to)).filter(match)});
+  const fast=S.trip==="oneway"&&S.outDays.length===7&&mode==="live";
+  if(fast){
+    for(const o of S.origins)for(const f of disc[o])if(!S.maxP||f.price<=S.maxP)RESULTS.push({...f,out:{day:f.out.dep.slice(0,10),dep:f.out.dep,arr:f.out.arr,price:f.price},back:null,nights:null,alts:[],leave:null});
+  }else{
+    const routes=S.origins.flatMap(o=>disc[o].sort((a,b)=>a.price-b.price).slice(0,ROUTE_CAP));
+    const last=S.trip==="oneway"?S.to:addD(S.to,S.nMax);let done=0,t=0;
+    setStatus("busy",`Checking ${routes.length} routes day by day…`);
+    await pool(routes,8,async f=>{const cal=await getRoute(f.origin,f.dest,S.from,last);const c=combos(S,{origin:f.origin,dest:f.dest,city:f.city,country:f.country,cc:f.cc},cal);
+      if(c)RESULTS.push(c);done++;progress(done/routes.length);if(Date.now()-t>400){t=Date.now();render()}});
+  }
+  searching=false;progress(1);drawForm();
+  setStatus(mode==="sample"?"sample":"live",mode==="sample"?"Sample fares (preview)":"Live fares · "+new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}));
+  render();$("#res").scrollIntoView({behavior:"smooth",block:"start"});
 }
+function progress(p){const el=$("#prog");el.style.display=p>=1?"none":"block";el.firstElementChild.style.width=Math.round(p*100)+"%"}
 function setStatus(k,t){$("#dot").className="dot "+k;$("#statusText").textContent=t}
+$("#form").addEventListener("submit",e=>{e.preventDefault();if(!searching)search()});
 
-// ---------- maths ----------
-function leaveDays(f){
-  if(!f.back)return null;const a=f.out.dep.slice(0,10),b=f.back.dep.slice(0,10);let n=0;
-  for(let d=a;d<=b;d=addD(d,1)){
-    if(d===a&&P.eve&&+f.out.dep.slice(11,13)>=18)continue;
-    if(P.work.includes(String(day(d).getDay()))&&!BANK.has(d))n++}
-  return n}
-const id=f=>`${f.origin}-${f.dest}-${f.out.dep.slice(0,10)}-${f.back?f.back.dep.slice(0,10):"ow"}`;
-function enrich(list){
-  const home=P.home&&DATA[P.home]?Object.fromEntries(DATA[P.home].map(f=>[f.dest,f.price])):{};
-  const best={};for(const f of list){const k=AIRPORTS[f.origin][1]+f.dest;if(!best[k]||f.price<best[k].price)best[k]={price:f.price,n:(best[k]?.n||0)+1};else best[k].n++}
-  return list.map(f=>{const b=best[AIRPORTS[f.origin][1]+f.dest];return{...f,leave:leaveDays(f),drop:f.prev&&f.prev>f.price?f.prev-f.price:0,
-    regionBest:b&&b.n>1&&b.price===f.price,saving:P.home&&f.origin!==P.home&&home[f.dest]!=null?home[f.dest]-f.price:null}})}
-function passes(f){
-  if(f.price>P.maxP)return false;if(P.country&&f.country!==P.country)return false;
-  const q=$("#q").value.trim().toLowerCase();if(q&&!`${f.city} ${f.country} ${f.dest} ${f.origin} ${AIRPORTS[f.origin][0]}`.toLowerCase().includes(q))return false;
-  if(P.wknd){const o=day(f.out.dep).getDay();if(![5,6].includes(o))return false;if(f.back&&![0,1].includes(day(f.back.dep).getDay()))return false}
-  return true}
-const SORTS={price:(a,b)=>a.price-b.price,priceDesc:(a,b)=>b.price-a.price,soon:(a,b)=>a.out.dep.localeCompare(b.out.dep),drop:(a,b)=>b.drop-a.drop||a.price-b.price,leave:(a,b)=>(a.leave??99)-(b.leave??99)||a.price-b.price,saving:(a,b)=>(b.saving??-1e9)-(a.saving??-1e9)||a.price-b.price};
-
-// ---------- cards ----------
-function links(f){
-  const d1=f.out.dep.slice(0,10),d2=f.back?f.back.dep.slice(0,10):"",yy=s=>s.slice(2).replace(/-/g,"");
+// ---------- results ----------
+const id=f=>`${f.origin}-${f.dest}-${f.out.day}-${f.back?f.back.day:"ow"}`;
+const SORTS={price:(a,b)=>a.price-b.price,soon:(a,b)=>a.out.dep.localeCompare(b.out.dep),leave:(a,b)=>(a.leave??99)-(b.leave??99)||a.price-b.price,nights:(a,b)=>((b.nights||0)/b.price)-((a.nights||0)/a.price)};
+function links(f){const d1=f.out.day,d2=f.back?f.back.day:"",yy=s=>s.slice(2).replace(/-/g,"");
   return{ry:`https://www.ryanair.com/gb/en/trip/flights/select?adults=1&teens=0&children=0&infants=0&dateOut=${d1}${d2?"&dateIn="+d2:""}&isConnectedFlight=false&isReturn=${!!d2}&discount=0&originIata=${f.origin}&destinationIata=${f.dest}`,
     gf:`https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights from ${f.origin} to ${f.dest} on ${d1}${d2?" returning "+d2:" one way"}`)}&curr=GBP&hl=en-GB`,
     sk:`https://www.skyscanner.net/transport/flights/${f.origin.toLowerCase()}/${f.dest.toLowerCase()}/${yy(d1)}/${d2?yy(d2)+"/":""}`}}
-function card(f){
-  const L=links(f),k=id(f),on=!!saved[k],steal=f.price<=(f.back?40:15),b=[];
-  if(steal)b.push(`<span class="bdg steal">Steal</span>`);
-  if(f.drop)b.push(`<span class="bdg drop">Down ${gbp(f.drop)}</span>`);
+function card(f,bestByDest){
+  const L=links(f),k=id(f),on=!!saved[k],b=[],t=s=>s.slice(11,16);
+  if(f.price<=(f.back?40:15))b.push(`<span class="bdg steal">Steal</span>`);
+  if(f.back)b.push(`<span class="bdg">${f.nights===0?"Day trip":f.nights+" night"+(f.nights>1?"s":"")}</span>`);
   if(f.leave!=null)b.push(`<span class="bdg">${f.leave===0?"No leave needed":f.leave+" day"+(f.leave>1?"s":"")+" leave"}</span>`);
-  if(f.regionBest)b.push(`<span class="bdg">Cheapest in ${esc(RNAME[AIRPORTS[f.origin][1]].split(" ")[0]==="North"?"the North":RNAME[AIRPORTS[f.origin][1]])}</span>`);
-  if(f.saving>0)b.push(`<span class="bdg save">${gbp(f.saving)} less than ${esc(P.home)}</span>`);
-  const t=s=>s.slice(11,16);
+  if(bestByDest&&bestByDest[f.dest]?.n>1&&bestByDest[f.dest].price===f.price)b.push(`<span class="bdg save">Cheapest of your airports</span>`);
+  const alts=(f.alts||[]).map(a=>`<b class="num">${gbp(a.price)}</b> ${esc(fmtDate(a.out.day))}${a.back&&a.nights>0?"–"+esc(fmtDate(a.back.day)):""}`).join(" · ");
   return`<article class="card"><div class="ct"><span class="cc">${esc(f.cc||f.dest)}</span><div><h4>${esc(f.city)}</h4><p>${esc(f.country)} · ${esc(f.dest)}</p></div>
-  <div class="price num">${gbp(f.price)}<small>${f.back?"return":"one-way"}${f.sample?" · sample":""}</small></div></div>
-  <div class="legs"><div><b>${esc(f.origin)} → ${esc(f.dest)}</b><span class="num">${esc(fmtDate(f.out.dep))}, ${esc(t(f.out.dep))}</span></div>
-  ${f.back?`<div><b>${esc(f.dest)} → ${esc(f.origin)}</b><span class="num">${esc(fmtDate(f.back.dep))}, ${esc(t(f.back.dep))}</span></div>`:""}</div>
-  <div class="badges">${b.join("")}</div>
+  <div class="price num">${gbp(f.price)}<small>${f.back?"return":"one-way"}${mode==="sample"&&!f.savedAt?" · sample":""}</small></div></div>
+  <div class="legs"><div><b>${esc(f.origin)} → ${esc(f.dest)}</b><span class="num">${esc(fmtDate(f.out.dep))}, ${esc(t(f.out.dep))}</span><em class="num">${gbp(f.out.price)}</em></div>
+  ${f.back?`<div><b>${esc(f.dest)} → ${esc(f.origin)}</b><span class="num">${esc(fmtDate(f.back.dep))}, ${esc(t(f.back.dep))}</span><em class="num">${gbp(f.back.price)}</em></div>`:""}</div>
+  <div class="badges">${b.join("")}</div>${alts?`<p class="alts">Other dates: ${alts}</p>`:""}
   <div class="acts"><a class="book" href="${esc(L.ry)}" target="_blank" rel="noopener">Book</a><a href="${esc(L.gf)}" target="_blank" rel="noopener">Google</a><a href="${esc(L.sk)}" target="_blank" rel="noopener">Skyscanner</a>
   <button class="star" type="button" data-save="${esc(k)}" aria-pressed="${on}" aria-label="${on?"Remove from saved":"Save deal"}">${on?"★":"☆"}</button></div></article>`}
-
-// ---------- rendering ----------
-const regionCodes=r=>Object.keys(AIRPORTS).filter(c=>r==="all"||AIRPORTS[c][1]===r);
-const pickedIn=r=>regionCodes(r).filter(c=>P.picked[c]!==false);
-function renderBars(){
-  $("#tabs").innerHTML=REGIONS.map(([k,n])=>`<button class="tab" role="tab" type="button" data-r="${k}" aria-selected="${P.region===k}">${esc(n)}${k==="saved"?` (${Object.keys(saved).length})`:""}</button>`).join("");
-  $("#chips").innerHTML=P.region==="saved"?`<span class="chip" style="cursor:default">Deals you starred, with the price when you saved them</span>`:
-    regionCodes(P.region).map(c=>`<button class="chip" type="button" data-c="${c}" aria-pressed="${P.picked[c]!==false}">${c} <small>${esc(AIRPORTS[c][0])}</small></button>`).join("");
-  document.querySelectorAll("#tripSeg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===P.trip));
-  document.querySelectorAll("#viewSeg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===P.view));
-  $("#nightsBox").style.display=P.trip==="return"?"":"none";
-  $("#maxPv").textContent=P.maxP>=300?"any":gbp(P.maxP);
-  $("#fsum").textContent=[P.trip==="return"?`Return, ${P.nMin}–${P.nMax} nights`:"One-way",`${fmtDate(P.from)} – ${fmtDate(P.to)}`,P.maxP<300?"under "+gbp(P.maxP):"",P.country,P.wknd?"weekends":"",P.home?"home "+P.home:""].filter(Boolean).join(" · ")}
-function airportBlock(c,list){
-  const n=list.length,open=expanded.has(c),show=open?list:list.slice(0,12);
-  const gfx=`https://www.google.com/travel/explore?q=${encodeURIComponent("flights from "+c)}&hl=en-GB&curr=GBP`;
-  let body;
-  if(DATA[c]===undefined)body=`<div class="rowx">${'<div class="card skel"></div>'.repeat(3)}</div>`;
-  else if(!n)body=`<div class="empty">${ERR[c]?`<span class="err">Fares from ${c} couldn't load just now.</span> `:"No Ryanair fares match these filters. "}<a href="${esc(gfx)}" target="_blank" rel="noopener">See every airline from ${c} on Google Flights</a></div>`;
-  else body=`<div class="${open?"grid":"rowx"}">${show.map(card).join("")}</div>${n>12?`<button class="btn more" type="button" data-x="${c}">${open?"Show fewer":"Show all "+n}</button>`:""}`;
-  return`<section class="airport" id="ap-${c}"><div class="ahead"><span class="code">${c}</span><h3>${esc(AIRPORTS[c][0])}</h3><span class="meta">${n?`${n} deal${n>1?"s":""} · from <b class="num">${gbp(Math.min(...list.map(f=>f.price)))}</b>`:""}</span><a href="${esc(gfx)}" target="_blank" rel="noopener">All airlines from ${c} ↗</a></div>${body}</section>`}
+function airportBlock(c,list,best){
+  const n=list.length,open=expanded.has(c),show=open?list:list.slice(0,12),gfx=`https://www.google.com/travel/explore?q=${encodeURIComponent("flights from "+c)}&hl=en-GB&curr=GBP`;
+  const body=n?`<div class="${open?"grid":"rowx"}">${show.map(f=>card(f,best)).join("")}</div>${n>12?`<button class="btn more" type="button" data-x="${c}">${open?"Show fewer":"Show all "+n}</button>`:""}`
+    :`<div class="empty">${searching?"Still checking…":"Nothing from here fits those dates, days and nights."} <a href="${esc(gfx)}" target="_blank" rel="noopener">See every airline from ${c}</a></div>`;
+  return`<section class="airport"><div class="ahead"><span class="code">${c}</span><h3>${esc(AIRPORTS[c][0])}</h3><span class="meta">${n?`${n} destination${n>1?"s":""} · from <b class="num">${gbp(Math.min(...list.map(f=>f.price)))}</b>`:""}</span><a href="${esc(gfx)}" target="_blank" rel="noopener">All airlines ↗</a></div>${body}</section>`}
 function render(){
-  renderBars();
-  const all=enrich(Object.values(DATA).filter(Array.isArray).flat()).filter(passes),sorter=SORTS[P.sort];
-  let shown;
-  if(P.region==="saved"){
-    const items=Object.values(saved).sort(sorter);shown=items;
-    $("#out").innerHTML=items.length?`<div class="grid">${items.map(card).join("")}</div>`:`<div class="empty">Nothing saved yet. Tap ☆ on any deal to keep it here.</div>`;
-  }else{
-    const codes=pickedIn(P.region);shown=all.filter(f=>codes.includes(f.origin)).sort(sorter);
-    if(P.view==="list"){
-      $("#out").innerHTML=shown.length?`<div class="grid">${shown.slice(0,listLimit).map(card).join("")}</div>${shown.length>listLimit?`<button class="btn more" type="button" id="loadMore">Show more (${shown.length-listLimit} left)</button>`:""}`:(Object.keys(DATA).length?`<div class="empty">No deals match. Try a higher max price or wider dates.</div>`:`<div class="grid">${'<div class="skel"></div>'.repeat(6)}</div>`);
-    }else{
-      const regs=REGIONS.map(r=>r[0]).filter(r=>!["all","saved"].includes(r)&&(P.region==="all"||P.region===r));
-      $("#out").innerHTML=regs.map(r=>{const cs=codes.filter(c=>AIRPORTS[c][1]===r);if(!cs.length)return"";
-        const rl=shown.filter(f=>cs.includes(f.origin)),seen=new Set(),top=[...rl].sort(SORTS.price).filter(f=>!seen.has(f.dest)&&seen.add(f.dest)).slice(0,8);
-        return`<section class="region" id="r-${r}"><div class="rsign"><h2>${esc(RNAME[r])}</h2><span>${cs.join(" · ")}</span></div>
-        <div class="rbody"><h3>Cheapest across ${r==="north"?"the North":esc(RNAME[r])}</h3>${top.length?`<div class="rowx">${top.map(card).join("")}</div>`:`<p style="margin:0;color:#aaa">${Object.keys(DATA).length?"Nothing matches yet.":"Loading…"}</p>`}</div>
-        ${cs.map(c=>airportBlock(c,rl.filter(f=>f.origin===c))).join("")}</section>`}).join("");
-    }
-  }
-  const lo=shown.reduce((a,f)=>!a||f.price<a.price?f:a,null),dr=shown.reduce((a,f)=>(f.drop||0)>(a?.drop||0)?f:a,null);
-  $("#sLow").textContent=lo?gbp(lo.price):"–";$("#sLowWhere").textContent=lo?`${lo.origin} → ${lo.city}`:"Lowest fare";
-  $("#sCount").textContent=shown.length;$("#sDrop").textContent=dr?"−"+gbp(dr.drop):"–";$("#sDropWhere").textContent=dr?`${dr.origin} → ${dr.city}`:"Biggest price drop";
+  document.querySelectorAll("#viewSeg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===view));
+  $("#sampleNote").hidden=mode!=="sample";
+  const S=lastSearch;if(!S)return;
+  const best={};for(const f of RESULTS){const b=best[f.dest];if(!b||f.price<b.price)best[f.dest]={price:f.price,n:(b?.n||0)+1};else b.n++}
+  const all=[...RESULTS].sort(SORTS[sort]);
+  const tripTxt=S.trip==="day"?"day trips":S.trip==="return"?"return trips":"one-way flights";
+  $("#resTitle").textContent=searching?`Searching… ${all.length} found`:`${all.length} ${tripTxt} found`;
+  $("#resNote").textContent=all.length?`Cheapest: ${gbp(all.reduce((m,f)=>Math.min(m,f.price),1e9))} · each card shows the best dates for that destination, with other cheap dates underneath.`:"";
+  if(view==="saved"){const items=Object.values(saved).sort(SORTS[sort]);
+    $("#out").innerHTML=items.length?`<div class="grid">${items.map(f=>card(f)).join("")}</div>`:`<div class="empty">Nothing saved yet. Tap ☆ on any deal to keep it here.</div>`;return}
+  if(!all.length){$("#out").innerHTML=searching?"":`<div class="empty">No fares match. Try more nights, more days of the week, wider dates, more airports or a higher budget.</div>`;return}
+  if(view==="list"){$("#out").innerHTML=`<div class="grid">${all.slice(0,listLimit).map(f=>card(f,best)).join("")}</div>${all.length>listLimit?`<button class="btn more" type="button" id="loadMore">Show more (${all.length-listLimit} left)</button>`:""}`;return}
+  $("#out").innerHTML=REGIONS.map(([r,name])=>{const cs=S.origins.filter(c=>AIRPORTS[c][1]===r);if(!cs.length)return"";
+    const rl=all.filter(f=>cs.includes(f.origin)),seen=new Set(),top=[...rl].sort(SORTS.price).filter(f=>!seen.has(f.dest)&&seen.add(f.dest)).slice(0,8);
+    return`<section class="region"><div class="rsign"><h2>${esc(name)}</h2><span>${cs.join(" · ")}</span></div>
+    <div class="rbody"><h3>Cheapest across ${r==="north"?"the North":esc(name)}</h3>${top.length?`<div class="rowx">${top.map(f=>card(f,best)).join("")}</div>`:`<p style="margin:0;color:#aaa">${searching?"Checking…":"Nothing matches."}</p>`}</div>
+    ${cs.map(c=>airportBlock(c,rl.filter(f=>f.origin===c),best)).join("")}</section>`}).join("");
 }
-function fillCountries(){
-  const cs=[...new Set(Object.values(DATA).filter(Array.isArray).flat().map(f=>f.country).filter(Boolean))].sort();
-  $("#country").innerHTML=`<option value="">Anywhere</option>`+cs.map(c=>`<option ${c===P.country?"selected":""}>${esc(c)}</option>`).join("")}
-
-// ---------- controls ----------
-$("#home").innerHTML+=Object.entries(AIRPORTS).map(([c,[n]])=>`<option value="${c}">${esc(n)} (${c})</option>`).join("");
-$("#dFrom").value=P.from;$("#dTo").value=P.to;$("#dFrom").min=today;$("#nMin").value=P.nMin;$("#nMax").value=P.nMax;$("#maxP").value=P.maxP;
-$("#home").value=P.home;$("#work").value=P.work;$("#wknd").checked=P.wknd;$("#eve").checked=P.eve;$("#sort").value=P.sort;
-let tmr;const refetch=()=>{clearTimeout(tmr);tmr=setTimeout(()=>{savePrefs();load()},500)};
-const upd=()=>{savePrefs();render()};
-$("#tabs").addEventListener("click",e=>{const b=e.target.closest("[data-r]");if(!b)return;P.region=b.dataset.r;location.hash=b.dataset.r;upd()});
-$("#chips").addEventListener("click",e=>{const b=e.target.closest("[data-c]");if(!b)return;const c=b.dataset.c;P.picked[c]=P.picked[c]===false;upd()});
-$("#tripSeg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||b.dataset.v===P.trip)return;P.trip=b.dataset.v;renderBars();refetch()});
-$("#viewSeg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;P.view=b.dataset.v;listLimit=60;upd()});
-$("#dFrom").addEventListener("change",e=>{if(!e.target.value)return;P.from=e.target.value<today?today:e.target.value;if(P.to<=P.from){P.to=addD(P.from,30);$("#dTo").value=P.to}renderBars();refetch()});
-$("#dTo").addEventListener("change",e=>{if(!e.target.value)return;P.to=e.target.value<P.from?addD(P.from,1):e.target.value;renderBars();refetch()});
-$("#nMin").addEventListener("change",e=>{P.nMin=Math.max(1,Math.min(21,+e.target.value||2));if(P.nMax<P.nMin){P.nMax=P.nMin;$("#nMax").value=P.nMax}renderBars();refetch()});
-$("#nMax").addEventListener("change",e=>{P.nMax=Math.max(P.nMin,Math.min(28,+e.target.value||5));renderBars();refetch()});
-$("#maxP").addEventListener("input",e=>{P.maxP=+e.target.value;upd()});
-$("#country").addEventListener("change",e=>{P.country=e.target.value;upd()});
-$("#home").addEventListener("change",e=>{P.home=e.target.value;if(P.home&&P.sort==="price")P.sort="price";upd()});
-$("#work").addEventListener("change",e=>{P.work=e.target.value;upd()});
-$("#wknd").addEventListener("change",e=>{P.wknd=e.target.checked;upd()});
-$("#eve").addEventListener("change",e=>{P.eve=e.target.checked;upd()});
-$("#sort").addEventListener("change",e=>{P.sort=e.target.value;upd()});
-$("#q").addEventListener("input",()=>render());
-$("#refresh").addEventListener("click",load);
+$("#sort").addEventListener("change",e=>{sort=e.target.value;render()});
+$("#viewSeg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;view=b.dataset.v;listLimit=60;$("#res").style.display="block";render()});
 $("#out").addEventListener("click",e=>{
   const s=e.target.closest("[data-save]"),x=e.target.closest("[data-x]");
-  if(s){const k=s.dataset.save;if(saved[k])delete saved[k];else{const f=enrich(Object.values(DATA).filter(Array.isArray).flat()).find(f=>id(f)===k);if(f)saved[k]={...f,city:f.city}}store.set("fe:saved",saved);render()}
+  if(s){const k=s.dataset.save;if(saved[k])delete saved[k];else{const f=RESULTS.find(f=>id(f)===k);if(f)saved[k]={...f,alts:[],savedAt:Date.now()}}store.set("fe:saved2",saved);render()}
   if(x){const c=x.dataset.x;expanded.has(c)?expanded.delete(c):expanded.add(c);render()}
   if(e.target.id==="loadMore"){listLimit+=60;render()}});
-const fromHash=()=>{const h=location.hash.slice(1);if(REGIONS.some(r=>r[0]===h)){P.region=h;render()}};
-window.addEventListener("hashchange",fromHash);
-if(location.hash)fromHash();
-load();
+drawForm();
+if(Object.keys(saved).length)$("#res").style.display="block",lastSearch=lastSearch||{origins:[],trip:F.trip},view="saved",render();
 }
 </script>
 </body>
