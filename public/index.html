@@ -278,6 +278,9 @@ async function getFares(o,from,to){if(mode==="sample")return sampleFares(o);
   catch(e){if(mode!=="live"){mode="sample";return sampleFares(o)}return[]}}
 async function getRoute(o,d,from,to){if(mode==="sample")return sampleRoute(o,d,from,to);
   try{return await getJSON(`/api/route?o=${o}&d=${d}&from=${from}&to=${to}`)}catch(e){return{out:[],back:[]}}}
+async function getDayTrips(o,S){
+  if(mode!=="sample"){try{const j=await getJSON(`/api/daytrips?origin=${o}&from=${S.from}&to=${S.to}&days=${S.outDays.join(",")}`);mode="live";return j.trips||[]}catch(e){if(mode==="live")return[];mode="sample"}}
+  return sampleFares(o).flatMap(f=>{const c=combos(S,f,sampleRoute(o,f.dest,S.from,S.to));return c?[{...f,out:c.out,back:c.back,nights:0,price:c.price},...c.alts.map(a=>({...f,...a}))]:[]})}
 async function pool(items,n,fn){const q=[...items];await Promise.all(Array.from({length:n},async()=>{while(q.length)await fn(q.shift())}))}
 
 // ---------- search ----------
@@ -314,6 +317,13 @@ async function search(){
   lastSearch=S;searching=true;drawForm();RESULTS=[];expanded.clear();listLimit=60;if(mode!=="live")mode="";
   $("#res").style.display="block";setStatus("busy","Finding routes…");progress(0);
   const q=S.q.toLowerCase(),match=f=>!q||`${f.city} ${f.country} ${f.dest}`.toLowerCase().includes(q);
+  if(S.trip==="day"){let done=0;setStatus("busy",`Checking same-day returns from ${S.origins.length} airport${S.origins.length>1?"s":""}…`);
+    await pool(S.origins,3,async o=>{const by={};
+      for(const t of await getDayTrips(o,S)){if(!match(t)||(S.maxP&&t.price>S.maxP))continue;(by[t.dest]=by[t.dest]||[]).push(t)}
+      for(const list of Object.values(by)){list.sort((a,b)=>a.price-b.price);const seen=new Set(),u=list.filter(t=>!seen.has(t.out.day)&&seen.add(t.out.day));
+        RESULTS.push({...u[0],alts:u.slice(1,4),leave:leaveDays(u[0].out.dep,u[0].back.dep)})}
+      done++;progress(done/S.origins.length);render()});
+    return finish()}
   const disc={};await pool(S.origins,4,async o=>{disc[o]=(await getFares(o,S.from,S.to)).filter(match)});
   const fast=S.trip==="oneway"&&S.outDays.length===7&&mode==="live";
   if(fast){
@@ -325,6 +335,8 @@ async function search(){
     await pool(routes,8,async f=>{const cal=await getRoute(f.origin,f.dest,S.from,last);const c=combos(S,{origin:f.origin,dest:f.dest,city:f.city,country:f.country,cc:f.cc},cal);
       if(c)RESULTS.push(c);done++;progress(done/routes.length);if(Date.now()-t>400){t=Date.now();render()}});
   }
+  finish()}
+function finish(){
   searching=false;progress(1);drawForm();
   setStatus(mode==="sample"?"sample":"live",mode==="sample"?"Sample fares (preview)":"Live fares · "+new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}));
   render();$("#res").scrollIntoView({behavior:"smooth",block:"start"});

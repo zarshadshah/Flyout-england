@@ -1,7 +1,8 @@
 import { onRequestGet as fares } from "../functions/api/fares.js";
 import { onRequestGet as route } from "../functions/api/route.js";
+import { onRequestGet as daytrips } from "../functions/api/daytrips.js";
 
-const API = { "/api/fares": fares, "/api/route": route };
+const API = { "/api/fares": fares, "/api/route": route, "/api/daytrips": daytrips };
 
 export default {
   async fetch(request, env, ctx) {
